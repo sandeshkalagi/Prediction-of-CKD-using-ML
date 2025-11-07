@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Health Analysis Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @keyframes bg-pan { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
+        body { font-family: 'Inter', sans-serif; background: linear-gradient(120deg, #0f172a, #0d9488, #14b8a6); background-size: 200% 200%; animation: bg-pan 15s ease infinite; color: #f9fafb; }
+        .glass-card { background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 1.5rem; box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37); }
+        .prediction-positive { color: #f87171; background-color: rgba(254, 226, 226, 0.1); border-color: rgba(252, 165, 165, 0.3); }
+        .prediction-negative { color: #4ade80; background-color: rgba(220, 252, 231, 0.1); border-color: rgba(134, 239, 172, 0.3); }
+        .form-input { margin-top: 0.25rem; width: 100%; padding: 0.5rem 0.75rem; border-radius: 0.5rem; border: 1px solid rgba(255, 255, 255, 0.2); background-color: rgba(255, 255, 255, 0.05); color: #f9fafb; transition: all 0.2s ease-in-out; }
+        .form-input::placeholder { color: rgba(229, 231, 235, 0.4); }
+        .form-input:focus { border-color: #2dd4bf; box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.3); outline: none; }
+        .btn { padding: 0.75rem 1.5rem; border-radius: 0.75rem; font-weight: 600; transition: all 0.2s ease-in-out; border: none; cursor: pointer; text-transform: uppercase; letter-spacing: 0.05em; display: inline-flex; align-items: center; justify-content: center; }
+        .btn-predict { background-color: #2dd4bf; color: #0f172a; }
+        .btn-predict:hover { background-color: #5eead4; transform: translateY(-2px); box-shadow: 0 10px 15px -3px rgba(0,0,0,0.2); }
+        .btn-clear { background-color: rgba(255, 255, 255, 0.1); color: white; }
+        .btn-clear:hover { background-color: rgba(255, 255, 255, 0.2); transform: translateY(-2px); }
+        .btn-sample { background-color: rgba(255, 255, 255, 0.1); color: #94a3b8; font-size: 0.8rem; padding: 0.4rem 0.8rem;}
+        .btn-sample:hover { background-color: rgba(255, 255, 255, 0.2); color: white;}
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(15px); } to { opacity: 1; transform: translateY(0); } }
+        .fade-in-up { animation: fadeIn 0.6s ease-out forwards; }
+        .progress-bar-bg { background-color: rgba(255, 255, 255, 0.1); border-radius: 9999px; height: 8px; width: 100%; overflow: hidden; }
+        .progress-bar-fill { height: 100%; border-radius: 9999px; transition: width 0.5s ease-in-out; }
+        .progress-bar-positive { background: linear-gradient(to right, #f87171, #ef4444); }
+        .progress-bar-negative { background: linear-gradient(to right, #4ade80, #22c55e); }
+        .spinner { border: 2px solid rgba(255, 255, 255, 0.3); border-top-color: #2dd4bf; border-radius: 50%; width: 16px; height: 16px; animation: spin 0.8s linear infinite; margin-right: 8px; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        
+        #chat-widget { transition: all 0.3s ease-in-out; }
+        .chat-bubble-user { background-color: #14b8a6; color: white; align-self: flex-end; }
+        .chat-bubble-ai { background-color: rgba(255, 255, 255, 0.1); color: #e5e7eb; align-self: flex-start; }
+        .chat-input { background-color: rgba(255, 255, 255, 0.1); border-color: rgba(255, 255, 255, 0.2); color: white; }
+        .chat-input:focus { border-color: #2dd4bf; box-shadow: none; outline: none; }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-center min-h-screen p-4">
+    
+    <header class="w-full max-w-6xl mx-auto mb-4">
+        <div class="glass-card py-3 px-6 flex items-center">
+            <svg class="w-7 h-7 text-teal-300 mr-3" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 7.5l-9-5.25L3 7.5m18 0l-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9" />
+            </svg>
+            <h1 class="text-xl font-bold text-white">Kidney Health Predictive Analysis</h1>
+        </div>
+    </header>
+
+    <div class="container mx-auto max-w-6xl">
+        <div class="grid grid-cols-1 lg:grid-cols-5 gap-8">
+            
+            <div class="lg:col-span-3 glass-card p-6 sm:p-8">
+                <div class="flex items-center mb-6">
+                    <div class="p-3 bg-white/10 rounded-full mr-4">
+                        <svg class="w-8 h-8 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                           <path stroke-linecap="round" stroke-linejoin="round" d="M7.5 14.25v2.25m3-4.5v4.5m3-6.75v6.75m3-9v9M6 20.25h12A2.25 2.25 0 0020.25 18V6A2.25 2.25 0 0018 3.75H6A2.25 2.25 0 003.75 6v12A2.25 2.25 0 006 20.25z" />
+                        </svg>
+                    </div>
+                    <div>
+                        <h1 class="text-2xl font-bold text-white">Patient Data Entry</h1>
+                        <p class="text-teal-200">Fill all 24 fields for an accurate prediction.</p>
+                    </div>
+                </div>
+
+                <form action="{{ url_for('predict1') }}" method="post" id="predictionForm">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-x-6 gap-y-4 text-white">
+                        <div><label class="block text-sm font-medium text-teal-200">Age (years)</label><input type="text" name="age" placeholder="e.g., 40" class="form-input" value="{{ form_data[0] if form_data }}"></div>
+                        <div><label class="block text-sm font-medium text-teal-200">Blood Pressure (mm/Hg)</label><input type="text" name="bp" placeholder="e.g., 80" class="form-input" value="{{ form_data[1] if form_data }}"></div>
+                        <div><label class="block text-sm font-medium text-teal-200">Specific Gravity</label><input type="text" name="sg" placeholder="e.g., 1.020" class="form-input" value="{{ form_data[2] if form_data }}"></div>
+                        <div><label class="block text-sm font-medium text-teal-200">Albumin (0-5)</label><input type="text" name="al" placeholder="e.g., 0" class="form-input" value="{{ form_data[3] if form_data }}"></div>
+                        <div><label class="block text-sm font-medium text-teal-200">Sugar (0-5)</label><input type="text" name="su" placeholder="e.g., 0" class="form-input" value="{{ form_data[4] if form_data }}"></div>
+                        <div><label class="block text-sm font-medium text-teal-200">Red Blood Cells (0/1)</label><input type="text" name="rbc" placeholder="Normal: 0" class="form-input" value="{{ form_data[5] if form_data }}"></div>
+                        <div><label class="block text-sm font-medium text-teal-200">Pus Cell (0/1)</label><input type="text" name="pc" placeholder="Normal: 0" class="form-input" value="{{ form_data[6] if form_data }}"></div>
+                        <div><label class="block text-sm font-medium text-teal-200">Pus Cell Clumps (0/1)</label><input type="text" name="pcc" placeholder="Not Present: 0" class="form-input" value="{{ form_data[7] if form_data }}"></div>
+                        <div><label class="block text-sm font-medium text-teal-200">Bacteria (0/1)</label><input type="text" name="ba" placeholder="Not Present: 0" class="form-input" value="{{ form_data[8] if form_data }}"></div>
+                        <div><label class="block text-sm font-medium text-teal-200">Blood Glucose (mgs/dl)</label><input type="text" name="bgr" placeholder="e.g., 110" class="form-input" value="{{ form_data[9] if form_data }}"></div>
+                        <div><label class="block text-sm font-medium text-teal-200">Blood Urea (mgs/dl)</label><input type="text" name="bu" placeholder="e.g., 40" class="form-input" value="{{ form_data[10] if form_data }}"></div>
+                        <div><label class="block text-sm font-medium text-teal-200">Serum Creatinine (mgs/dl)</label><input type="text" name="sc" placeholder="e.g., 1.1" class="form-input" value="{{ form_data[11] if form_data }}"></div>
+                        <div><label class="block text-sm font-medium text-teal-200">Sodium (mEq/L)</label><input type="text" name="sod" placeholder="e.g., 140" class="form-input" value="{{ form_data[12] if form_data }}"></div>
+                        <div><label class="block text-sm font-medium text-teal-200">Potassium (mEq/L)</label><input type="text" name="pot" placeholder="e.g., 4.5" class="form-input" value="{{ form_data[13] if form_data }}"></div>
+                        <div><label class="block text-sm font-medium text-teal-200">Hemoglobin (gms)</label><input type="text" name="hemo" placeholder="e.g., 15" class="form-input" value="{{ form_data[14] if form_data }}"></div>
+                        <div><label class="block text-sm font-medium text-teal-200">Packed Cell Volume</label><input type="text" name="pcv" placeholder="e.g., 45" class="form-input" value="{{ form_data[15] if form_data }}"></div>
+                        <div><label class="block text-sm font-medium text-teal-200">WBC Count (cells/cumm)</label><input type="text" name="wc" placeholder="e.g., 8000" class="form-input" value="{{ form_data[16] if form_data }}"></div>
+                        <div><label class="block text-sm font-medium text-teal-200">RBC Count (millions/cmm)</label><input type="text" name="rc" placeholder="e.g., 5.0" class="form-input" value="{{ form_data[17] if form_data }}"></div>
+                        <div><label class="block text-sm font-medium text-teal-200">Hypertension (0/1)</label><input type="text" name="htn" placeholder="No: 0" class="form-input" value="{{ form_data[18] if form_data }}"></div>
+                        <div><label class="block text-sm font-medium text-teal-200">Diabetes Mellitus (0/1)</label><input type="text" name="dm" placeholder="No: 0" class="form-input" value="{{ form_data[19] if form_data }}"></div>
+                        <div><label class="block text-sm font-medium text-teal-200">Coronary Artery Disease (0/1)</label><input type="text" name="cad" placeholder="No: 0" class="form-input" value="{{ form_data[20] if form_data }}"></div>
+                        <div><label class="block text-sm font-medium text-teal-200">Appetite (0/1)</label><input type="text" name="appet" placeholder="Good: 0" class="form-input" value="{{ form_data[21] if form_data }}"></div>
+                        <div><label class="block text-sm font-medium text-teal-200">Pedal Edema (0/1)</label><input type="text" name="pe" placeholder="No: 0" class="form-input" value="{{ form_data[22] if form_data }}"></div>
+                        <div><label class="block text-sm font-medium text-teal-200">Anemia (0/1)</label><input type="text" name="ane" placeholder="No: 0" class="form-input" value="{{ form_data[23] if form_data }}"></div>
+                    </div>
+                    
+                    <div id="demo-buttons" class="mt-4 flex items-center space-x-2" style="display: none;">
+                        <button type="button" onclick="fillForm('healthy')" class="btn btn-sample">Fill Healthy Data</button>
+                        <button type="button" onclick="fillForm('unhealthy')" class="btn btn-sample">Fill Unhealthy Data</button>
+                    </div>
+
+                    <div class="mt-8 flex flex-col sm:flex-row items-center justify-center space-y-4 sm:space-y-0 sm:space-x-6">
+                        <button type="submit" class="w-full sm:w-auto btn btn-predict" id="predictBtn">
+                            <span id="btn-text">Analyze Patient Data</span>
+                            <span id="btn-spinner" class="spinner" style="display: none;"></span>
+                        </button>
+                        <button type="button" onclick="clearForm()" class="w-full sm:w-auto btn btn-clear">Clear Form</button>
+                    </div>
+                </form>
+            </div>
+
+            <div class="lg:col-span-2 space-y-8">
+                <div class="glass-card p-6 sm:p-8">
+                    <h2 class="text-xl font-bold text-white mb-4">Prediction Result</h2>
+                    <div id="result-container">
+                        {% if result_status %}
+                        <div class="fade-in-up w-full">
+                            <div class="flex items-center w-full p-4 rounded-lg font-semibold text-lg border {{ prediction_class }}">
+                                {% if prediction_class == 'prediction-positive' %}
+                                    <svg class="w-6 h-6 mr-3 flex-shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126z" /></svg>
+                                {% else %}
+                                    <svg class="w-6 h-6 mr-3 flex-shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                                {% endif %}
+                                <span class="flex-grow">{{ result_status }}</span>
+                                <span class="font-bold">{{ confidence_score }}%</span>
+                            </div>
+                            <div class="mt-4">
+                                <div class="progress-bar-bg">
+                                    <div class="progress-bar-fill {{ 'progress-bar-positive' if prediction_class == 'prediction-positive' else 'progress-bar-negative' }}" style="width: {{ confidence_score }}%;"></div>
+                                </div>
+                            </div>
+                            
+                            <!-- UPDATED: Action buttons now in a flex container -->
+                             <div class="mt-6 flex flex-col sm:flex-row gap-4 justify-center">
+                               <a href="{{ url_for('download_report') }}" class="btn btn-clear">
+                                   <svg class="w-5 h-5 mr-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                                     <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+                                   </svg>
+                                   Download Report
+                               </a>
+                               <!-- NEW: Consult a Doctor Button -->
+                               <a href="https://www.google.com/search?q=nephrologist+near+me" target="_blank" class="btn btn-predict">
+                                    <svg class="w-5 h-5 mr-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                                      <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
+                                    </svg>
+                                   Consult a Doctor
+                               </a>
+                            </div>
+                        </div>
+                        {% else %}
+                        <p class="text-teal-200">The analysis result will be displayed here.</p>
+                        {% endif %}
+                    </div>
+                </div>
+
+                {% if chart_data %}
+                <div class="glass-card p-6 sm:p-8 fade-in-up">
+                    <h2 class="text-xl font-bold text-white mb-4">Key Metric Analysis</h2>
+                    <div class="space-y-6">
+                        <div>
+                            <div class="flex justify-between items-baseline mb-1">
+                                <span class="font-medium text-teal-200">Serum Creatinine</span>
+                                <span class="text-lg font-bold text-white">{{ chart_data.serum_creatinine.value }} mg/dl</span>
+                            </div>
+                            <canvas id="serumChart"></canvas>
+                        </div>
+                        <div>
+                            <div class="flex justify-between items-baseline mb-1">
+                                <span class="font-medium text-teal-200">Hemoglobin</span>
+                                <span class="text-lg font-bold text-white">{{ chart_data.hemoglobin.value }} gms</span>
+                            </div>
+                            <canvas id="hemoChart"></canvas>
+                        </div>
+                        <div>
+                            <div class="flex justify-between items-baseline mb-1">
+                                <span class="font-medium text-teal-200">Blood Glucose</span>
+                                <span class="text-lg font-bold text-white">{{ chart_data.blood_glucose.value }} mgs/dl</span>
+                            </div>
+                            <canvas id="glucoseChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- --- NEW: Chat Widget is now outside the main container for better positioning --- -->
+    <div id="chat-widget" class="fixed bottom-8 right-8">
+        <div id="chat-window" class="w-80 h-96 glass-card flex-col rounded-2xl shadow-2xl absolute bottom-20 right-0 overflow-hidden hidden">
+            <div class="p-4 border-b border-white/10 text-center">
+                <h3 class="font-bold text-lg">AI Health Assistant</h3>
+            </div>
+            <div id="chat-messages" class="flex-1 p-4 space-y-4 overflow-y-auto flex flex-col">
+                 <div class="p-3 rounded-lg chat-bubble-ai">
+                    <p class="text-sm">SAND here! How can I help you today? You can ask me about terms like 'hemoglobin' or 'diet'.</p>
+                </div>
+            </div>
+            <div class="p-4 border-t border-white/10">
+                <div class="flex">
+                    <input type="text" id="chat-input" class="flex-1 chat-input rounded-l-lg p-2 text-sm" placeholder="Ask a question...">
+                    <button id="send-btn" class="bg-teal-500 text-white p-2 rounded-r-lg hover:bg-teal-400 transition">
+                        <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" /></svg>
+                    </button>
+                </div>
+            </div>
+        </div>
+        <button id="chat-button" onclick="toggleChat()" class="p-4 bg-teal-500 rounded-full shadow-lg hover:bg-teal-400 transition transform hover:scale-110">
+            <svg class="w-8 h-8 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8.625 12a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H8.25m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H12m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0h-.375M21 12c0 4.556-4.03 8.25-9 8.25a9.76 9.76 0 01-2.53-.388A.75.75 0 008.25 20.121v-1.872c0-.203.057-.405.158-.588A9.38 9.38 0 0112 18c4.556 0 8.25-3.694 8.25-8.25S16.556 3.75 12 3.75c-4.556 0-8.25 3.694-8.25 8.25 0 1.255.337 2.442.93 3.534l1.296 1.728A.75.75 0 019.75 18v1.872c0 .358.24.67.588.745A9.76 9.76 0 013 12c0-4.556 4.03-8.25 9-8.25s9 3.694 9 8.25z" />
+            </svg>
+        </button>
+    </div>
+    
+    <script>
+        const healthyData = [40, 80, 1.020, 0, 0, 0, 0, 0, 0, 110, 40, 1.1, 140, 4.5, 15, 45, 8000, 5.0, 0, 0, 0, 0, 0, 0];
+        const unhealthyData = [65, 140, 1.010, 3, 2, 1, 1, 1, 1, 200, 90, 4.0, 130, 5.8, 10.5, 32, 11000, 3.5, 1, 1, 0, 1, 1, 1];
+
+        function fillForm(type) {
+            const data = (type === 'healthy') ? healthyData : unhealthyData;
+            const inputs = document.querySelectorAll('#predictionForm .form-input');
+            inputs.forEach((input, index) => {
+                input.value = data[index];
+            });
+        }
+
+        function clearForm() {
+            document.getElementById("predictionForm").reset();
+            const resultContainer = document.getElementById("result-container");
+            resultContainer.innerHTML = '<p class="text-teal-200">The analysis result will be displayed here.</p>';
+        }
+
+        function toggleDemoButtons() {
+            const demoButtons = document.getElementById('demo-buttons');
+            if (demoButtons.style.display === 'none') {
+                demoButtons.style.display = 'flex';
+            } else {
+                demoButtons.style.display = 'none';
+            }
+        }
+
+        document.getElementById('predictionForm').addEventListener('submit', function() {
+            const predictBtn = document.getElementById('predictBtn');
+            const btnText = document.getElementById('btn-text');
+            const btnSpinner = document.getElementById('btn-spinner');
+
+            predictBtn.disabled = true;
+            if(btnText && btnSpinner) {
+                btnText.style.display = 'none';
+                btnSpinner.style.display = 'inline-block';
+            }
+        });
+        
+        const chatWindow = document.getElementById('chat-window');
+        const chatButton = document.getElementById('chat-button');
+        const chatMessages = document.getElementById('chat-messages');
+        const chatInput = document.getElementById('chat-input');
+        const sendBtn = document.getElementById('send-btn');
+
+        function toggleChat() {
+            chatWindow.classList.toggle('hidden');
+            chatWindow.classList.toggle('flex');
+        }
+
+        async function askAI(question) {
+            addMessage(question, 'user');
+            chatInput.value = '';
+            const typingIndicator = addMessage('...', 'ai');
+            try {
+                const response = await fetch('/ask_ai', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ question: question })
+                });
+                const data = await response.json();
+                chatMessages.removeChild(typingIndicator);
+                addMessage(data.answer, 'ai');
+            } catch (error) {
+                chatMessages.removeChild(typingIndicator);
+                addMessage('Sorry, I am having trouble connecting. Please try again later.', 'ai');
+                console.error('Error:', error);
+            }
+        }
+        
+        function addMessage(text, sender) {
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `p-3 rounded-lg max-w-xs ${sender === 'user' ? 'chat-bubble-user' : 'chat-bubble-ai'}`;
+            messageDiv.innerHTML = `<p class="text-sm">${text}</p>`;
+            chatMessages.appendChild(messageDiv);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+            return messageDiv;
+        }
+
+        sendBtn.addEventListener('click', () => {
+            const question = chatInput.value.trim();
+            if (question) askAI(question);
+        });
+
+        chatInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                const question = chatInput.value.trim();
+                if (question) askAI(question);
+            }
+        });
+
+        document.addEventListener('DOMContentLoaded', () => {
+            {% if chart_data %}
+            const chartData = {{ chart_data | tojson | safe }};
+            if (chartData) {
+                const sc_value = chartData.serum_creatinine.value;
+                const sc_max = chartData.serum_creatinine.normal_max;
+                const sc_color = sc_value > sc_max ? '#f87171' : '#4ade80';
+                new Chart(document.getElementById('serumChart'), { type: 'bar', data: { labels: ['Serum Creatinine'], datasets: [{ label: 'Your Value', data: [sc_value], backgroundColor: sc_color, borderColor: sc_color, borderWidth: 1 }, { label: 'Normal Max', data: [sc_max], backgroundColor: 'rgba(255, 255, 255, 0.2)', borderColor: 'rgba(255, 255, 255, 0.4)', borderWidth: 1 }] }, options: { indexAxis: 'y', scales: { x: { beginAtZero: true, grid: { color: 'rgba(255, 255, 255, 0.1)' }, ticks: { color: '#94a3b8' } }, y: { grid: { display: false }, ticks: { color: '#94a3b8' } } }, plugins: { legend: { labels: { color: '#94a3b8' } } } } });
+                const hemo_value = chartData.hemoglobin.value;
+                const hemo_min = chartData.hemoglobin.normal_min;
+                const hemo_color = hemo_value < hemo_min ? '#f87171' : '#4ade80';
+                new Chart(document.getElementById('hemoChart'), { type: 'bar', data: { labels: ['Hemoglobin'], datasets: [{ label: 'Your Value', data: [hemo_value], backgroundColor: hemo_color, }, { label: 'Normal Min', data: [hemo_min], backgroundColor: 'rgba(255, 255, 255, 0.2)', }] }, options: { indexAxis: 'y', scales: { x: { beginAtZero: true, grid: { color: 'rgba(255, 255, 255, 0.1)' }, ticks: { color: '#94a3b8' } }, y: { grid: { display: false }, ticks: { color: '#94a3b8' } } }, plugins: { legend: { labels: { color: '#94a3b8' } } } } });
+                const glucose_value = chartData.blood_glucose.value;
+                const glucose_max = chartData.blood_glucose.normal_max;
+                const glucose_color = glucose_value > glucose_max ? '#f87171' : '#4ade80';
+                new Chart(document.getElementById('glucoseChart'), { type: 'bar', data: { labels: ['Blood Glucose'], datasets: [{ label: 'Your Value', data: [glucose_value], backgroundColor: glucose_color, }, { label: 'Normal Max', data: [glucose_max], backgroundColor: 'rgba(255, 255, 255, 0.2)', }] }, options: { indexAxis: 'y', scales: { x: { beginAtZero: true, grid: { color: 'rgba(255, 255, 255, 0.1)' }, ticks: { color: '#94a3b8' } }, y: { grid: { display: false }, ticks: { color: '#94a3b8' } } }, plugins: { legend: { labels: { color: '#94a3b8' } } } } });
+            }
+            {% endif %}
+        });
+    </script>
+</body>
+</html>
+
